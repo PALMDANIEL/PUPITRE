@@ -430,6 +430,14 @@ def sounding(line):
 # Noms lus dans la partition (MusicXML, ou texte lu par Audiveris) : abréviations de chœur, rôles d'un dialogue.
 
 GENERIC_NAME = re.compile(r"^(voice|voix|piano|staff|part|partie|port[ée]e|instrument|p\d+|music|musique)?[\s.#-]*\d*$", re.I)
+# Noms illisibles (PUPITRE_NOMS_ILLISIBLES=0 : l'ancien comportement) : un nom sans aucune lettre (« 8.453 », chiffres lus
+# par l'OCR devant la portée) ou un nom d'instrument General MIDI (« Voice Oohs », « Choir Aahs » : ce que music21 rend
+# quand la portée n'a pas de nom) n'est pas le rôle d'un soliste. Pris pour un rôle, il faisait garder à merge_named_parts
+# la seule voix du haut de la portée T. B. quand l'autre portée s'appelait « ALTO » : Kyrie WhatsApp envoyé en PDF,
+# 3 voix au lieu de 4 (0 % au banc). Seule cette règle-là en tient compte (appliqué à clean_name partout, il changeait
+# aussi le regroupement des voix de 5 chants des recueils, sans bonne réponse pour en juger).
+UNREADABLE_NAMES = os.environ.get("PUPITRE_NOMS_ILLISIBLES", "1") == "1"
+MIDI_VOICE_NAME = re.compile(r"^(voice|choir|synth)\s+(oohs?|aahs?|voice|choir)\s*\d*$", re.I)
 ABBR = {
     "s": "Soprano", "sop": "Soprano", "soprano": "Soprano", "sopranos": "Soprano", "sopr": "Soprano",
     "a": "Alto", "alt": "Alto", "alto": "Alto", "altos": "Alto", "c": "Alto", "contralto": "Alto",
@@ -480,6 +488,12 @@ def abbr(token):
 def clean_name(raw):
     s = re.sub(r"\s+", " ", (raw or "").strip())
     return None if not s or GENERIC_NAME.match(s) else s
+
+
+def unreadable_name(raw):
+    """Nom sans aucune lettre (« 8.453 ») ou nom d'instrument General MIDI (« Voice Oohs ») : pas un rôle de soliste."""
+    s = re.sub(r"\s+", " ", (raw or "").strip())
+    return bool(s) and (not re.search(r"[^\W\d_]", s) or bool(MIDI_VOICE_NAME.match(s)))
 
 
 def pretty_name(raw):
@@ -620,7 +634,7 @@ def merge_named_parts(parts):
             if not changed:
                 break
         for p in parts:
-            if p in choirs or not clean_name(p.partName):
+            if p in choirs or not clean_name(p.partName) or (UNREADABLE_NAMES and unreadable_name(p.partName)):
                 continue
             for m in p.getElementsByClass(stream.Measure):
                 if _sung_voices(m) >= 2 and m.voices:  # pas de place au chœur : le rôle garde sa voix du haut
