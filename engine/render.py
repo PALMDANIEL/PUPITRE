@@ -246,6 +246,30 @@ SOLOIST = os.environ.get("PUPITRE_COUPLETS_SOLISTE", "1") == "1"  # page mêlée
 
 
 SOLO_CHORDS = float(os.environ.get("PUPITRE_SOLISTE_ACCORDS", "0.15"))  # part d'accords tolérée dans la ligne d'un soliste
+# voix identiques dans une mesure (même ligne écrite deux fois par l'assemblage) : une seule voix pour solo_systems
+# (Psaume 118 photocopie : un doublon dans le couplet coupait la ligne du soliste, l'alto chantait tout le couplet)
+SAME_VOICES = os.environ.get("PUPITRE_VOIX_DOUBLEES", "1") == "1"
+# systèmes d'une portée en fin de page (couplets) quand le total des barres vues sur l'image diffère d'une mesure de la
+# lecture : les couplets commencent après la dernière mesure chantée sur deux portées (à une mesure près de l'image).
+# Psaume 118 photocopie : double barre du refrain comptée pour une mesure de plus, la 1re mesure du couplet passait au
+# refrain (alto à l'unisson du soliste, 0 %). Comptés depuis la fin : essayé et écarté (Psaume 22 « J'habiterai »
+# photocopie : la mesure de trop était dans les couplets, 91,7 → 88,9 %).
+TAIL_BY_SINGING = os.environ.get("PUPITRE_DEBUT_COUPLETS", "1") == "1"
+
+
+def _distinct_voices(m):
+    """Voix chantées d'une mesure, chaque ligne identique comptée une fois (SAME_VOICES)."""
+    vs = [v for v in m.voices if v.notes] if m.voices else [m]
+    if not SAME_VOICES or len(vs) < 2:
+        return vs
+    out, seen = [], set()
+    for v in vs:
+        sig = tuple((round(float(n.offset), 3), tuple(q.midi for q in n.pitches), round(float(n.quarterLength), 3))
+                    for n in v.notes)
+        if sig not in seen:
+            seen.add(sig)
+            out.append(v)
+    return out
 
 
 def solo_systems(parts, soloist=False, systems=None):
@@ -285,7 +309,7 @@ def solo_systems(parts, soloist=False, systems=None):
         i = sounding[0]
         m = rows[i][k]
         c = clefs[i]
-        sung = [v for v in m.voices if v.notes] if m.voices else [m]
+        sung = _distinct_voices(m)
         if c is None or c.sign != "G" or (c.octaveChange or 0) != 0 or len(sung) != 1:
             solo.append(None)
             continue
@@ -318,7 +342,7 @@ def solo_systems(parts, soloist=False, systems=None):
             j += 1
         runs.append((k, j))
         k = j
-    single = single_staff_measures(rows[0], n, systems) if soloist else set()
+    single = single_staff_measures(rows[0], n, systems, rows) if soloist else set()
     done = 0
     for a, b in runs:
         # ligne à deux voix (soprano et alto sur la portée du couplet) : des accords tout du long ; un accord isolé est un
@@ -334,7 +358,7 @@ def solo_systems(parts, soloist=False, systems=None):
             if i == 0 and not mute_alto:
                 continue  # déjà dans la partie du haut : la soprano et l'alto la chantent à l'unisson, comme avant
             m = rows[i][k]
-            sung = [v for v in m.voices if v.notes] if m.voices else [m]
+            sung = _distinct_voices(m)
             line = [copy.deepcopy(el) for el in sung[0].notesAndRests]
             dur = max((float(el.offset + el.duration.quarterLength) for el in line), default=0.0)
             # la mesure du haut reçoit la mélodie ; celle d'où elle vient (ténor, basse) se tait
@@ -363,7 +387,7 @@ def solo_systems(parts, soloist=False, systems=None):
     return done
 
 
-def single_staff_measures(top_row, n, systems):
+def single_staff_measures(top_row, n, systems, rows=None):
     """Mesures (indices) des systèmes d'une seule portée. Débuts de système écrits par Audiveris s'ils sont autant que
     les systèmes vus sur l'image ; sinon mesures comptées sur les barres de l'image, si leur total est celui de la
     lecture (à une mesure près). Sinon : aucune (inconnu, l'alto n'est pas rendu muet)."""
@@ -385,6 +409,13 @@ def single_staff_measures(top_row, n, systems):
         for c in counts:
             bounds.append(min(n, bounds[-1] + c))
         bounds[-1] = n
+        if TAIL_BY_SINGING and rows and sum(counts) != n and systems[-1][0] == 1:
+            k = len(systems)
+            while k > 0 and systems[k - 1][0] == 1:
+                k -= 1
+            multi = [x for x in range(n) if sum(1 for r in rows if x < len(r) and r[x].recurse().notes) >= 2]
+            if k > 0 and multi and abs(multi[-1] + 1 - bounds[k]) <= 1:
+                bounds[k] = multi[-1] + 1
     out = set()
     for (st, _m), a, b in zip(systems, bounds, bounds[1:]):
         if st == 1:
