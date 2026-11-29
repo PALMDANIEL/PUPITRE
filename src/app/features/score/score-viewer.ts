@@ -63,6 +63,11 @@ const PICK_COLOR = '#0B7285';
           } @else {
             <span class="left">Encore {{ remaining() }} mesure{{ remaining() > 1 ? 's' : '' }} en orange à vérifier avant de pouvoir valider la partition.</span>
           }
+          @if (canShare() && edits()) {
+            <label class="share"><input type="checkbox" [checked]="share()" (change)="share.set($any($event.target).checked)">
+              <span>Envoyer ma correction à AIT pour améliorer Pupitre (la copie et les notes corrigées ; AIT les vérifie
+                avant de s’en servir, rien n’est publié)</span></label>
+          }
           @if (edits() || verified().size || whole()) {
             <button type="button" class="btn quiet" (click)="cancelEdits()">Annuler</button>
             <button type="button" class="btn" (click)="saveEdits()">{{ edits() ? 'Enregistrer et recréer l’audio' : whole() ? 'Valider la partition' : 'Enregistrer' }}</button>
@@ -107,6 +112,8 @@ const PICK_COLOR = '#0B7285';
     .editbar .save .whole { display: flex; gap: .5rem; align-items: flex-start; flex: 1 1 22rem; cursor: pointer; }
     .editbar .save .whole span { margin: 0; }
     .editbar .save .left { color: var(--ink-soft); }
+    .editbar .save .share { display: flex; gap: .5rem; align-items: flex-start; flex: 1 1 22rem; cursor: pointer; }
+    .editbar .save .share span { margin: 0; color: var(--ink-soft); }
     .sheet.editing :is(.vf-stavenote, .vf-note) { cursor: pointer; }
     .scan img { display: block; width: 100%; height: auto; border-radius: 6px; }
     .scan img + img { margin-top: 1.5rem; }
@@ -119,7 +126,10 @@ export class ScoreViewer {
    * (le serveur AIT recrée l'audio). Absent : correction impossible (téléphone non relié au serveur).
    */
   /** whole : le chef de chœur a vérifié toute la partition (elle entre alors au répertoire de la chorale) */
-  readonly saveCorrection = input<((file: File, aVerifier: Record<string, number>, whole: boolean) => void) | null>(null);
+  /** share : la chorale accepte d'envoyer à AIT la copie et sa correction (case cochée, décochée par défaut) */
+  readonly saveCorrection = input<((file: File, aVerifier: Record<string, number>, whole: boolean, share: boolean) => void) | null>(null);
+  /** Envoi des corrections à AIT possible (serveur en ligne ; pas sur l'application d'ordinateur) */
+  readonly canShare = input(false);
   /** Téléphone : où en est l'enregistrement de la correction (recréation en ligne), affiché près de la partition */
   readonly correctionStatus = input<string | null>(null);
   private readonly engine = inject(AudioEngine);
@@ -208,6 +218,7 @@ export class ScoreViewer {
   /** Partition vérifiée en entier, déclarée par le chef de chœur : une lecture sans mesure orange n'est pas vérifiée
    * pour autant (mesures signalées seulement quand deux lecteurs ont été comparés) */
   protected readonly whole = signal(false);
+  protected readonly share = signal(false);
   protected readonly remaining = computed(() => Object.keys(this.score().manifest?.fiabilite?.a_verifier ?? {})
     .filter((m) => Number(m) > 0 && !this.verified().has(Number(m))).length);
   protected canEdit() {
@@ -253,9 +264,10 @@ export class ScoreViewer {
     const left = Object.fromEntries(Object.entries(this.score().manifest?.fiabilite?.a_verifier ?? {})
       .filter(([m]) => !this.verified().has(Number(m))));
     const whole = this.whole() && !Object.keys(left).length;
+    const share = this.canShare() && this.share();
     this.editing.set(false);
-    if (save) save(file, left, whole);
-    else void this.store!.uploadCorrection(file, left, whole);
+    if (save) save(file, left, whole, share);
+    else void this.store!.uploadCorrection(file, left, whole, share);
   }
 
   private async redraw() {

@@ -1,8 +1,8 @@
-import { Component, computed, effect, inject, input, untracked } from '@angular/core';
+import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AudioEngine } from '../../core/audio-engine';
 import { ScoreStore } from '../../core/score.store';
-import { Fiabilite, ScoreMeta, ScoreStatus } from '../../core/api';
+import { Fiabilite, ScoreMeta, ScoresApi, ScoreStatus } from '../../core/api';
 import { Mixer } from './mixer';
 import { ScoreViewer } from './score-viewer';
 
@@ -82,7 +82,7 @@ interface Step { key: ScoreStatus; label: string }
           <p class="notice working glass" role="status">Création du nouvel audio, {{ s.progress }} %. Vous pouvez continuer à écouter la version actuelle.</p>
         }
         <div class="workspace">
-          <app-score-viewer [score]="s" />
+          <app-score-viewer [score]="s" [canShare]="partage()" />
           <app-mixer [score]="s" [busy]="store.busy()" />
         </div>
         @if (canReread(s) && !store.busy()) {
@@ -178,6 +178,9 @@ interface Step { key: ScoreStatus; label: string }
 export class ScorePage {
   readonly id = input.required<string>();
   protected readonly store = inject(ScoreStore);
+  /** Serveur en ligne : la chorale peut envoyer ses corrections à AIT (case de l'éditeur de notes) */
+  protected readonly partage = signal(false);
+  private readonly api = inject(ScoresApi);
   /** Seules les photos et les PDF passent par la lecture des notes */
   /** Numéros des mesures à vérifier (lecture divergente entre les passes), dans l'ordre */
   protected doubtful(f: Fiabilite) { return Object.keys(f.a_verifier).map(Number).sort((a, b) => a - b); }
@@ -200,6 +203,7 @@ export class ScorePage {
       const id = this.id();
       untracked(() => this.store.load(id));
     });
+    this.api.health().subscribe({ next: (h) => this.partage.set(!!h.partage), error: () => this.partage.set(false) });
   }
 
   protected stepState(i: number): 'done' | 'current' | 'todo' {

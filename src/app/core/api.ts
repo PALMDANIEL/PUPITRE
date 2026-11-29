@@ -99,12 +99,15 @@ export class ScoresApi {
   retry(id: string) { return this.http.post<ScoreMeta>(`/api/scores/${id}/retry`, {}); }
   /** Partition corrigée ; aVerifier : mesures encore à vérifier (éditeur de notes), gardées en orange ; whole :
    * partition vérifiée en entier par le chef de chœur (elle entre au répertoire de la chorale) */
-  correct(id: string, file: File, aVerifier?: Record<string, number>, whole = false) {
+  correct(id: string, file: File, aVerifier?: Record<string, number>, whole = false, share = false) {
     const body = new FormData();
     body.append('file', file);
     if (aVerifier) body.append('a_verifier', JSON.stringify(aVerifier));
     if (whole) body.append('verifiee', '1');
+    if (share) body.append('partager', '1');  // copie et correction envoyées à AIT (accord de la chorale)
     return this.http.put<ScoreMeta>(`/api/scores/${id}/partition`, body);
   }
   remove(id: string) { return this.http.delete<void>(`/api/scores/${id}`); }
+  /** État du serveur ; partage : les corrections peuvent être envoyées à AIT (serveur en ligne) */
+  health() { return this.http.get<{ ok: boolean; online: boolean; partage?: boolean }>('/api/health'); }
 }

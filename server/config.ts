@@ -38,6 +38,10 @@ export const config = {
   online: env.ACCES_EN_LIGNE === '1',
   /** Hébergement sans disque permanent (Vercel) : l'application mobile utilise la lecture directe /api/lire. */
   direct: env.LECTURE_DIRECTE === '1',
+  /** Corrections partagées avec AIT (case de l'éditeur de notes, avec l'accord de la chorale) : gardées par le serveur
+   * en ligne (server/corrections.ts) ; pas sur l'ordinateur (rien ne les transmettrait à AIT) ni en lecture directe
+   * (pas de disque). CORRECTIONS_AIT=1 : aussi en local (essais) ; =0 : jamais. */
+  corrections: env.CORRECTIONS_AIT === '1' || (env.CORRECTIONS_AIT !== '0' && env.ACCES_EN_LIGNE === '1' && env.LECTURE_DIRECTE !== '1'),
   accessPublicKey: env.ACCESS_PUBLIC_KEY_FILE ?? path.join(root, 'licence', 'cle-publique.pem'),
   /** Clé de vente : licences et codes payés en ligne, signés par le serveur (clé publique dans l'application). */
   salePublicKey: env.SALE_PUBLIC_KEY_FILE ?? path.join(root, 'licence', 'cle-vente.pem'),

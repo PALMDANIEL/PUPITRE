@@ -133,6 +133,17 @@ export class PackStore {
     await this.load();
   }
 
+  /** Correction envoyée à AIT (accord de la chorale) : lecture d'avant (partition reconstituée) et pages du chant. */
+  async correctionFiles(id: string): Promise<{ before: Blob | null; pages: { name: string; blob: Blob }[] }> {
+    const rec = await tx<PackRecord | undefined>('readonly', (s) => s.get(id) as IDBRequest<PackRecord | undefined>);
+    if (!rec) return { before: null, pages: [] };
+    const rebuilt = rec.manifest.rebuilt;
+    return {
+      before: (rebuilt && rec.files[rebuilt]) || null,
+      pages: Object.keys(rec.files).filter(isPage).sort().slice(0, 12).map((name) => ({ name: name.split('/').pop() ?? name, blob: rec.files[name] })),
+    };
+  }
+
   /** Partition MusicXML d'un chant enregistré (pour recréer son audio en ligne). */
   async scoreFile(id: string): Promise<{ title: string; file: Blob; name: string } | null> {
     const rec = await tx<PackRecord | undefined>('readonly', (s) => s.get(id) as IDBRequest<PackRecord | undefined>);

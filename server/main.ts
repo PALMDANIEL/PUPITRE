@@ -20,6 +20,7 @@ import { journal } from './journal';
 import * as pay from './paiement';
 import { addUse, licenceLimit, usedToday } from './quota-local';
 import { directNumbers as paymentNumbers } from './passerelles';
+import { keepCorrection } from './corrections';
 
 const PHONE = '00226 77 41 91 06';
 const clientIp = (req: Request) => String(req.headers['x-forwarded-for'] ?? req.socket.remoteAddress ?? '').split(',')[0].trim() || undefined;
@@ -294,7 +295,7 @@ app.get('/api/licence', (_req, res) => {
     res.json({ licence });
   } catch { res.json({ licence: null }); }
 });
-app.get('/api/health', (_req, res) => { res.json({ ok: true, online: config.online, direct: config.direct, problems: checkSetup() }); });
+app.get('/api/health', (_req, res) => { res.json({ ok: true, online: config.online, direct: config.direct, partage: config.corrections, problems: checkSetup() }); });
 /** Réglages de l'application mobile : vérifie le code et affiche la chorale. */
 app.get('/api/acces', async (_req, res) => {
   const acc = res.locals['access'] as AccessPayload | undefined;
@@ -438,10 +439,29 @@ app.put('/api/scores/:id/partition', upload.single('file'), async (req, res) => 
   if (whole) {
     void addToRepertoire(meta.id, path.join(dirOf(meta.id), partitionFile), repertoireDirs(meta.owner ?? null)[1], meta.title, undefined, true);
   }
+  // case « Envoyer ma correction à AIT » cochée (serveur en ligne) : copie, lecture et lecture corrigée gardées pour AIT
+  if (req.body?.partager === '1' && config.corrections) void shareCorrection(meta, file.buffer, whole, left ?? {});
   const next = await patchMeta(meta.id, { partitionFile, corrected: true, status: 'queued', progress: 0, error: null });
   enqueue({ id: meta.id, kind: 'render' });
   res.status(202).json(next);
 });
+
+/** Site : la correction partagée part avec les pages nettoyées, la photo (ou le PDF) d'origine et la lecture corrigée. */
+async function shareCorrection(meta: ScoreMeta, after: Buffer, whole: boolean, left: Record<string, number>) {
+  try {
+    const dir = dirOf(meta.id);
+    const names = (await fs.readdir(path.join(dir, 'pages')).catch(() => [] as string[])).filter((n) => /\.png$/i.test(n)).sort();
+    const pages = await Promise.all(names.map(async (n) => ({ name: n, data: await fs.readFile(path.join(dir, 'pages', n)) })));
+    const rebuilt = meta.manifest?.rebuilt;
+    const before = rebuilt ? await fs.readFile(path.join(dir, 'audio', rebuilt)).catch(() => null) : null;
+    const src = meta.sourceFile ? await fs.readFile(path.join(dir, meta.sourceFile)).catch(() => null) : null;
+    const name = await keepCorrection({ owner: meta.owner ?? null, title: meta.title, from: 'site', pages,
+      source: src && meta.sourceFile ? { name: meta.sourceFile, data: src } : null, before, after, verifiee: whole, left });
+    if (name) console.log(`Correction partagée avec AIT : ${name}`);
+  } catch (e) {
+    console.error('Correction partagée :', (e as Error).message);
+  }
+}
 
 app.delete('/api/scores/:id', async (req, res) => {
   const meta = await getScore(req.params.id, res);
@@ -469,7 +489,7 @@ async function correctedToRepertoire(partition: Buffer, title: string, owner: st
   }
 }
 
-app.post('/api/recreer', upload.fields([{ name: 'file', maxCount: 1 }, { name: 'pages', maxCount: 12 }]), async (req, res) => {
+app.post('/api/recreer', upload.fields([{ name: 'file', maxCount: 1 }, { name: 'pages', maxCount: 12 }, { name: 'lecture', maxCount: 1 }]), async (req, res) => {
   const received = (req.files ?? {}) as Record<string, Express.Multer.File[]>;
   const file = received['file']?.[0];
   const pages = (received['pages'] ?? []).filter((p) => p.mimetype === 'image/png' || /\.png$/i.test(p.originalname)).map((p) => p.buffer);
@@ -513,6 +533,17 @@ app.post('/api/recreer', upload.fields([{ name: 'file', maxCount: 1 }, { name: '
       void correctedToRepertoire(file!.buffer, title, owner).catch((e) => console.error('Répertoire :', (e as Error).message));
     }
     if (owner) void admin.event(owner, timbre === 'chant' ? 'voix-chantees' : 'recreation', { title, timbre }).catch(() => undefined);
+    // téléphone : case « Envoyer ma correction à AIT » cochée : pages du chant, lecture d'avant et lecture corrigée
+    if (body.partager === '1' && body.corrigee === '1' && config.corrections) {
+      let orange: Record<string, number> = {};
+      try { orange = (JSON.parse(body.fiabilite ?? '{}') as { a_verifier?: Record<string, number> }).a_verifier ?? {}; } catch { /* ignorée */ }
+      void keepCorrection({ owner, title, from: 'telephone',
+        pages: (received['pages'] ?? []).filter((p) => p.mimetype === 'image/png' || /\.png$/i.test(p.originalname)).map((p) => ({ name: utf8Name(p.originalname), data: p.buffer })),
+        source: null, before: received['lecture']?.[0]?.buffer ?? null, after: file!.buffer,
+        verifiee: body.verifiee === '1' && !Object.keys(orange).length, left: orange })
+        .then((name) => { if (name) console.log(`Correction partagée avec AIT : ${name}`); })
+        .catch((e) => console.error('Correction partagée :', (e as Error).message));
+    }
   } catch (e) {
     console.error('Recréation :', e, (e as { detail?: string }).detail ?? '');
     send({ status: 'failed', error: e instanceof UserError ? e.message : 'La création de l’audio a échoué. Réessayez.' });

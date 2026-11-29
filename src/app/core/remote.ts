@@ -294,7 +294,7 @@ export class RemoteReader {
    */
   async recreate(packId: string, opts: { tempo: number; timbre: Timbre; langue?: Langue; paroles?: Record<string, string>; voyelle?: Voyelle },
                  onProgress: (pct: number) => void,
-                 correction?: { file: Blob; aVerifier: Record<string, number>; moyenne?: number; verifiee?: boolean }): Promise<string> {
+                 correction?: { file: Blob; aVerifier: Record<string, number>; moyenne?: number; verifiee?: boolean; partager?: boolean }): Promise<string> {
     const s = this.settings();
     if (!s.url || !s.code) throw new RemoteError('Indiquez d’abord le serveur et le code de votre chorale dans les réglages.');
     const src = await this.packs.scoreFile(packId);
@@ -311,6 +311,13 @@ export class RemoteReader {
         a_verifier: correction.aVerifier, corrigee: true, verifiee: whole }));
       body.append('corrigee', '1');
       if (whole) body.append('verifiee', '1');
+      // case « Envoyer ma correction à AIT » cochée : la lecture d'avant et les pages du chant partent avec la correction
+      if (correction.partager) {
+        const shared = await this.packs.correctionFiles(packId);
+        body.append('partager', '1');
+        if (shared.before) body.append('lecture', new File([shared.before], 'lecture.musicxml'));
+        for (const p of shared.pages) body.append('pages', new File([p.blob], p.name, { type: 'image/png' }));
+      }
     }
     body.append('titre', src.title);
     body.append('tempo', String(opts.tempo));
