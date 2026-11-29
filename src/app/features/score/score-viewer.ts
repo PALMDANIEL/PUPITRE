@@ -245,6 +245,7 @@ export class ScoreViewer {
     this.edits.set(0);
     this.verified.set(new Set());
     this.whole.set(false);
+    this.share.set(false);  // accord donné pour une correction seulement : jamais cochée d'office la fois suivante
     this.picked.set(null);
   }
   protected cancelEdits() {
@@ -272,6 +273,7 @@ export class ScoreViewer {
       .filter(([m]) => !this.verified().has(Number(m))));
     const whole = this.whole() && !Object.keys(left).length;
     const share = this.canShare() && this.share();
+    this.share.set(false);
     this.editing.set(false);
     if (save) save(file, left, whole, share);
     else void this.store!.uploadCorrection(file, left, whole, share);
