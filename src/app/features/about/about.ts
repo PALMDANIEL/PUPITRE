@@ -1,3 +1,4 @@
+import { CORRECTIONS_TERMS } from '../../core/conditions';
 import { Component, inject } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AitStore } from '../../core/ait';
@@ -103,6 +104,14 @@ import { SHOP_TARGET, shopUrl } from '../../core/shop';
         via <a href="https://github.com/thepok/epic-choir" target="_blank" rel="noopener">epic-choir</a>.</p>
     </section>
 
+    <section class="terms" id="conditions" aria-labelledby="terms-title">
+      <h2 id="terms-title">Conditions d’utilisation</h2>
+      <article class="glass card">
+        <h3>{{ terms.title }}</h3>
+        <p>{{ terms.text }}</p>
+      </article>
+    </section>
+
     @if (player && ait.hasKey()) { <p class="admin"><a routerLink="/ait">Espace AIT (administration)</a></p> }
   `,
   styles: [`
@@ -152,11 +161,16 @@ import { SHOP_TARGET, shopUrl } from '../../core/shop';
            color: var(--c); border: 1.5px solid var(--c); box-shadow: 0 0 18px -4px var(--c); }
     .how h3 { font-size: 1.15rem; }
     .how p { color: var(--ink-soft); font-size: .95rem; }
+    .terms { margin-top: clamp(2.5rem, 6vw, 4rem); }
+    .terms h2 { font-size: 1.6rem; margin-bottom: 1.25rem; }
+    .terms h3 { font-size: 1.15rem; }
+    .terms p { color: var(--ink-soft); font-size: .95rem; max-width: 52rem; }
     @media (max-width: 820px) { .hero { grid-template-columns: 1fr; } .logo-wrap img { width: min(80%, 380px); } }
   `],
 })
 export class About {
   protected readonly credits = CREDITS;
+  protected readonly terms = CORRECTIONS_TERMS;
   protected readonly licence = inject(LicenceService);
   protected readonly date = frDateShort;
   protected readonly player = IS_PLAYER;

@@ -1,3 +1,4 @@
+import { CORRECTIONS_TERMS } from '../../core/conditions';
 import { Component, ElementRef, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { AudioEngine } from '../../core/audio-engine';
 import { ScoreMeta, fileUrl } from '../../core/api';
@@ -64,9 +65,11 @@ const PICK_COLOR = '#0B7285';
             <span class="left">Encore {{ remaining() }} mesure{{ remaining() > 1 ? 's' : '' }} en orange à vérifier avant de pouvoir valider la partition.</span>
           }
           @if (canShare() && edits()) {
-            <label class="share"><input type="checkbox" [checked]="share()" (change)="share.set($any($event.target).checked)">
-              <span>Envoyer ma correction à AIT pour améliorer Pupitre (la copie et les notes corrigées ; AIT les vérifie
-                avant de s’en servir, rien n’est publié)</span></label>
+            <div class="share">
+              <label><input type="checkbox" [checked]="share()" (change)="share.set($any($event.target).checked)">
+                <span>Envoyer ma correction à AIT pour améliorer Pupitre</span></label>
+              <details><summary>Ce qui est envoyé</summary><p>{{ terms.text }}</p></details>
+            </div>
           }
           @if (edits() || verified().size || whole()) {
             <button type="button" class="btn quiet" (click)="cancelEdits()">Annuler</button>
@@ -112,8 +115,11 @@ const PICK_COLOR = '#0B7285';
     .editbar .save .whole { display: flex; gap: .5rem; align-items: flex-start; flex: 1 1 22rem; cursor: pointer; }
     .editbar .save .whole span { margin: 0; }
     .editbar .save .left { color: var(--ink-soft); }
-    .editbar .save .share { display: flex; gap: .5rem; align-items: flex-start; flex: 1 1 22rem; cursor: pointer; }
-    .editbar .save .share span { margin: 0; color: var(--ink-soft); }
+    .editbar .save .share { display: grid; gap: .25rem; flex: 1 1 22rem; }
+    .editbar .save .share label { display: flex; gap: .5rem; align-items: flex-start; cursor: pointer; }
+    .editbar .save .share span { margin: 0; color: var(--ink); }
+    .editbar .save .share summary { cursor: pointer; color: var(--accent-2); font-size: .82rem; }
+    .editbar .save .share details p { margin: .3rem 0 0; font-size: .82rem; color: var(--ink-soft); max-width: 40rem; }
     .sheet.editing :is(.vf-stavenote, .vf-note) { cursor: pointer; }
     .scan img { display: block; width: 100%; height: auto; border-radius: 6px; }
     .scan img + img { margin-top: 1.5rem; }
@@ -219,6 +225,7 @@ export class ScoreViewer {
    * pour autant (mesures signalées seulement quand deux lecteurs ont été comparés) */
   protected readonly whole = signal(false);
   protected readonly share = signal(false);
+  protected readonly terms = CORRECTIONS_TERMS;
   protected readonly remaining = computed(() => Object.keys(this.score().manifest?.fiabilite?.a_verifier ?? {})
     .filter((m) => Number(m) > 0 && !this.verified().has(Number(m))).length);
   protected canEdit() {
