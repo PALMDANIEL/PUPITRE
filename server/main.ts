@@ -304,6 +304,8 @@ app.get('/api/acces', async (_req, res) => {
   res.json({
     ...(acc ? { client: acc.client, id: acc.id, issued: acc.issued, expires: acc.expires } : { client: null, id: null, issued: null, expires: null }),
     direct: config.direct, quota: q ? { limit: q.limit, used: q.used, label: q.label } : null,
+    // corrections envoyées à AIT possibles : le téléphone ne montre la case (et n'envoie la lecture d'avant) que si oui
+    partage: config.corrections,
   });
 });
 app.get('/api/scores', async (_req, res) => {

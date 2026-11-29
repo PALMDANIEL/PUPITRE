@@ -30,7 +30,7 @@ import { ScoreViewer } from '../score/score-viewer';
       <div class="workspace">
         <app-mixer [score]="s" [player]="true" [online]="remote.configured()" [busy]="busy()" [progress]="progress()" [failure]="failure()"
                    (recreate)="recreate($event)" (renamed)="renameVoice($event)" />
-        <app-score-viewer [score]="s" [saveCorrection]="remote.configured() && !busy() ? saveNotes : null" [canShare]="remote.configured()" [correctionStatus]="fixing()" />
+        <app-score-viewer [score]="s" [saveCorrection]="remote.configured() && !busy() ? saveNotes : null" [canShare]="remote.sharing()" [correctionStatus]="fixing()" />
       </div>
     } @else {
       <p class="hint">Chargement…</p>

@@ -1,9 +1,12 @@
 """
 Corrections partagées par les chorales (deploy/recuperer-corrections.sh) → banc d'essai privé d'AIT.
 
-Une correction n'est pas une bonne réponse : l'éditeur ne change que la hauteur des notes, et une chorale qui ne lit pas
-la musique peut se tromper. Seules entrent au banc les corrections qu'AIT a confirmées (fichier « confirmee » posé dans
-leur dossier après contrôle). Les autres sont listées comme pistes (titre, nombre de notes changées), à contrôler.
+Une correction n'est pas une bonne réponse : l'éditeur ne change que la hauteur des notes (il n'ajoute pas une note
+oubliée et ne corrige pas un rythme, alors que les notes perdues sont la 1re erreur sur les copies des chorales), et une
+chorale qui ne lit pas la musique peut se tromper. « Confirmée » veut dire : quelqu'un d'AIT qui lit la musique a comparé
+TOUTE la partition corrigée à la copie (epreuve.py), et l'a complétée dans MuseScore là où il manque des notes ou des
+rythmes (corrigee.musicxml remplacé) ; il pose alors le fichier « confirmee » dans le dossier. Seules ces corrections
+entrent au banc. Les autres sont listées comme pistes (titre, nombre de notes changées), à contrôler.
 Le banc (~/pupitre/banc-corrections) n'est jamais dans Git : ce sont des copies d'œuvres protégées.
 
 Usage : <python du moteur> importer_corrections.py [dossier des corrections reçues] [dossier du banc]

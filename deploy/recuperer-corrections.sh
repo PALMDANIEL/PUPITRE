@@ -2,8 +2,9 @@
 # Corrections partagées par les chorales (case « Envoyer ma correction à AIT » de l'éditeur de notes) : récupérées du
 # serveur Pupitre en une seule connexion SSH, dans ~/pupitre/corrections-recues (jamais dans Git : ce sont des copies
 # d'œuvres protégées). Seules les nouvelles sont ajoutées. Ensuite, sur le Mac :
-#   1. contrôler une correction (engine/bench/epreuve.py, ou la partition corrigée à côté de la copie) ;
-#   2. si elle est juste : créer un fichier « confirmee » dans son dossier (touch …/confirmee) ;
+#   1. contrôler TOUTE la partition corrigée à côté de la copie (engine/bench/epreuve.py) ; l'éditeur ne change que la
+#      hauteur des notes : notes oubliées et rythmes se complètent dans MuseScore (corrigee.musicxml remplacé) ;
+#   2. quand elle est entièrement juste : créer un fichier « confirmee » dans son dossier (touch …/confirmee) ;
 #   3. ~/pupitre/engine/.venv/bin/python3 engine/bench/importer_corrections.py  → banc privé ~/pupitre/banc-corrections
 #   zsh deploy/recuperer-corrections.sh
 set -euo pipefail

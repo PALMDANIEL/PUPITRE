@@ -13,6 +13,8 @@ export interface AccessInfo {
   client: string; id: string; issued?: string | null; expires: string | null; direct?: boolean;
   /** Forfait : partitions à déchiffrer par jour (limit null : illimité) et déjà déchiffrées aujourd'hui */
   quota?: { limit: number | null; used: number; label: string | null } | null;
+  /** Le serveur garde les corrections envoyées à AIT (case de l'éditeur de notes) ; absent : serveur plus ancien */
+  partage?: boolean;
 }
 export interface RemoteSettings { url: string; code: string; direct?: boolean; info?: AccessInfo | null }
 export interface RemoteJob { id: string; title: string; status: ScoreStatus; progress: number; error: string | null; startedAt: string; direct?: boolean }
@@ -78,6 +80,8 @@ export class RemoteReader {
   private polling = false;
 
   configured() { const s = this.settings(); return !!s.url && !!s.code; }
+  /** Corrections envoyées à AIT possibles : annoncé par le serveur (/api/acces) ; un serveur plus ancien refuserait les fichiers en plus */
+  sharing() { return this.configured() && !!this.settings().info?.partage; }
   readonly busyCount = computed(() => this.jobs().filter((j) => j.status !== 'ready' && j.status !== 'failed').length);
 
   save(settings: RemoteSettings) {
@@ -312,7 +316,7 @@ export class RemoteReader {
       body.append('corrigee', '1');
       if (whole) body.append('verifiee', '1');
       // case « Envoyer ma correction à AIT » cochée : la lecture d'avant et les pages du chant partent avec la correction
-      if (correction.partager) {
+      if (correction.partager && this.sharing()) {
         const shared = await this.packs.correctionFiles(packId);
         body.append('partager', '1');
         if (shared.before) body.append('lecture', new File([shared.before], 'lecture.musicxml'));
